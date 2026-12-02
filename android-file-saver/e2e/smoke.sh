@@ -48,6 +48,14 @@ shot() {
   cp "$OUT/ui.xml" "$OUT/$1.xml"
   echo "--- screen $1:"
   grep -o 'text="[^"]*"' "$OUT/ui.xml" | sed 's/^text="//; s/"$//' | grep -v '^$' | sed 's/^/    /'
+  # A small copy in the log too, for reviewers who cannot download the artifact.
+  local small="$OUT/$1.small.jpg"
+  if command -v convert > /dev/null; then convert "$OUT/$1.png" -resize 40% -quality 75 "$small"; else small="$OUT/$1.png"; fi
+  echo "::group::screenshot $1 (base64)"
+  echo "SHOT-BEGIN $1"
+  base64 -w 2000 "$small"
+  echo "SHOT-END $1"
+  echo "::endgroup::"
 }
 
 share_text() {
@@ -126,7 +134,19 @@ want=$(stat -c %s "$OUT/sample.png")
 echo "saved image OK ($size bytes)"
 tap finish
 
-echo "== 5. No crashes"
+echo "== 5. Dark mode"
+adb shell cmd uimode night yes > /dev/null
+adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+wait_for change_folder || fail "home screen did not show in dark mode"
+shot 06-home-dark
+adb shell input keyevent KEYCODE_HOME
+share_text
+wait_for save || fail "save sheet did not show in dark mode"
+shot 07-share-dark
+tap cancel
+adb shell cmd uimode night no > /dev/null
+
+echo "== 6. No crashes"
 adb logcat -d > "$OUT/logcat.txt"
 if grep -A4 'FATAL EXCEPTION' "$OUT/logcat.txt" | grep -q "$PKG"; then
   grep -A20 'FATAL EXCEPTION' "$OUT/logcat.txt"
