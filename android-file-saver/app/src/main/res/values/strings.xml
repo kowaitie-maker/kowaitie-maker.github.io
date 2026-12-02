@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">حفظ الملفات</string>
+    <!-- The name shown in "Share" and "Open with". -->
+    <string name="share_label">حفظ في جهازي</string>
+
+    <!-- Home screen -->
+    <string name="tagline">احفظ أي ملف يصلك من أي برنامج في ملفات جهازك</string>
+    <string name="how_title">طريقة الاستخدام</string>
+    <string name="step_1">في أي برنامج، اضغط «مشاركة» أو «فتح بواسطة» على الملف.</string>
+    <string name="step_2">اختر «حفظ في جهازي» من القائمة.</string>
+    <string name="step_3">اضغط «حفظ»، فيُحفظ الملف في المجلد الظاهر بالأسفل.</string>
+    <string name="folder_title">مكان الحفظ</string>
+    <string name="folder_hint">يمكنك اختيار أي مجلد، ويتذكّره البرنامج في كل مرة. لا يسمح أندرويد باختيار مجلد التنزيلات نفسه، لكن يمكنك إنشاء مجلد جديد داخله.</string>
+    <string name="choose_folder">اختيار مجلد</string>
+    <string name="use_downloads">الرجوع إلى التنزيلات</string>
+    <string name="pick_files">اختيار ملفات من الجهاز أو السحابة وحفظها</string>
+    <string name="version">الإصدار %1$s</string>
+
+    <!-- Save sheet -->
+    <string name="loading">لحظة…</string>
+    <string name="close">إغلاق</string>
+    <string name="cancel">إلغاء</string>
+    <string name="save">حفظ</string>
+    <string name="save_as">حفظ باسم</string>
+    <string name="change">تغيير</string>
+    <string name="count_and_size">%1$s · %2$s</string>
+    <string name="kind_and_size">%1$s · %2$s</string>
+    <string name="more_files">و%1$d غيرها</string>
+    <string name="saving">جارٍ الحفظ…</string>
+    <string name="saving_count">جارٍ حفظ %1$d من %2$d…</string>
+    <string name="wait_saving">انتظر حتى ينتهي الحفظ</string>
+    <string name="nothing_title">لم يصل أي ملف</string>
+    <string name="nothing_detail">افتح الملف في البرنامج الذي هو فيه، ثم اضغط «مشاركة» أو «فتح بواسطة» واختر «حفظ في جهازي».</string>
+
+    <string name="done_title">تم الحفظ</string>
+    <string name="done_in">في: %1$s</string>
+    <string name="done_partial">تعذّر حفظ: %1$s</string>
+    <string name="open_file">فتح الملف</string>
+    <string name="show_folder">عرض المجلد</string>
+    <string name="done">تم</string>
+    <string name="open_with">فتح بواسطة</string>
+
+    <!-- Destinations -->
+    <string name="dest_downloads">التنزيلات</string>
+    <string name="dest_folder">مجلد</string>
+    <string name="internal_storage">ذاكرة الجهاز</string>
+    <string name="sd_card">بطاقة الذاكرة</string>
+
+    <!-- Names for things that arrive without one -->
+    <string name="file_prefix">ملف</string>
+    <string name="text_prefix">نص</string>
+    <string name="link_prefix">رابط</string>
+
+    <!-- File counts (Arabic agreement is handled in code, whatever the phone's language) -->
+    <string name="files_1">ملف واحد</string>
+    <string name="files_2">ملفان</string>
+    <string name="files_few">%1$d ملفات</string>
+    <string name="files_many">%1$d ملفًا</string>
+    <string name="files_other">%1$d ملف</string>
+
+    <!-- File kinds -->
+    <string name="kind_image">صورة</string>
+    <string name="kind_video">فيديو</string>
+    <string name="kind_audio">صوت</string>
+    <string name="kind_pdf">مستند PDF</string>
+    <string name="kind_document">مستند</string>
+    <string name="kind_sheet">جدول</string>
+    <string name="kind_slides">عرض تقديمي</string>
+    <string name="kind_archive">ملف مضغوط</string>
+    <string name="kind_app">تطبيق</string>
+    <string name="kind_text">نص</string>
+    <string name="kind_other">ملف</string>
+
+    <!-- Errors -->
+    <string name="err_read_permission">البرنامج الذي أرسل الملف لم يسمح بقراءته. جرّب «مشاركة» بدل «فتح بواسطة» أو العكس.</string>
+    <string name="err_read">تعذّرت قراءة الملف من البرنامج الذي أرسله.</string>
+    <string name="err_no_space">لا توجد مساحة كافية في الجهاز.</string>
+    <string name="err_folder_gone">مجلد الحفظ لم يعد متاحًا. اضغط على «مكان الحفظ» واختر مجلدًا آخر.</string>
+    <string name="err_folder_permission">لم يسمح هذا المجلد بالحفظ فيه. اختر مجلدًا آخر.</string>
+    <string name="err_permission_denied">يحتاج الحفظ إذن الوصول إلى ملفات الجهاز.</string>
+    <string name="err_generic">تعذّر الحفظ: %1$s</string>
+    <string name="err_no_app">لا يوجد برنامج يفتح هذا.</string>
+</resources>

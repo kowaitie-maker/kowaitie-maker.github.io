@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A folder with a downward arrow cut out of it. Also used as the monochrome (themed) icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M33,36 H46 L50.5,40.5 H75 A3,3 0 0 1 78,43.5 V71 A3,3 0 0 1 75,74 H33 A3,3 0 0 1 30,71 V39 A3,3 0 0 1 33,36 Z M51.25,47 H56.75 V57.5 H63 L54,67.5 L45,57.5 H51.25 Z" />
+</vector>

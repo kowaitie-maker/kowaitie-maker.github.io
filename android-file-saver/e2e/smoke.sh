@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Smoke test on an Android emulator: installs the APK, shares text and opens an image with the app,
+# taps Save, and checks the files landed in Download. Screenshots and UI dumps go to the output folder.
+# Usage: smoke.sh <apk> <output-dir>
+set -uo pipefail
+
+APK="$1"
+OUT="$2"
+PKG=io.github.kowaitiemaker.filesaver
+mkdir -p "$OUT"
+
+fail() {
+  echo "::error::$*"
+  adb logcat -d > "$OUT/logcat.txt" 2>/dev/null
+  exit 1
+}
+
+dump() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml > "$OUT/ui.xml" 2>/dev/null
+}
+
+# wait_for <view id> [seconds]
+wait_for() {
+  local id="$1" tries="${2:-20}"
+  for _ in $(seq 1 "$tries"); do
+    dump
+    grep -q "resource-id=\"$PKG:id/$id\"" "$OUT/ui.xml" && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# tap <view id>
+tap() {
+  local id="$1" bounds
+  dump
+  bounds=$(grep -o "resource-id=\"$PKG:id/$id\"[^>]*" "$OUT/ui.xml" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1)
+  [ -n "$bounds" ] || fail "view '$id' is not on screen"
+  read -r x1 y1 x2 y2 <<< "$(echo "$bounds" | grep -o '[0-9]\+' | tr '\n' ' ')"
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+
+shot() {
+  sleep 1
+  adb exec-out screencap -p > "$OUT/$1.png"
+  dump
+  cp "$OUT/ui.xml" "$OUT/$1.xml"
+  echo "--- screen $1:"
+  grep -o 'text="[^"]*"' "$OUT/ui.xml" | sed 's/^text="//; s/"$//' | grep -v '^$' | sed 's/^/    /'
+}
+
+share_text() {
+  adb shell am start -W -a android.intent.action.SEND -t text/plain \
+    --es android.intent.extra.SUBJECT "'smoke note'" \
+    --es android.intent.extra.TEXT "'hello from the smoke test'" \
+    -n "$PKG/.SaveActivity" > /dev/null
+}
+
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell input keyevent 82
+adb install -r "$APK" || fail "install failed"
+adb logcat -c
+
+echo "== 1. Home screen"
+adb shell am start -W -n "$PKG/.MainActivity" > /dev/null || fail "could not start the app"
+wait_for change_folder || fail "home screen did not show"
+shot 01-home
+
+echo "== 2. Share text and save it"
+adb shell input keyevent KEYCODE_HOME
+share_text
+wait_for save || fail "save sheet did not show for shared text"
+shot 02-share-text
+tap save
+wait_for done_name || fail "saving the text did not finish"
+shot 03-text-saved
+got=$(adb shell cat "'/sdcard/Download/smoke note.txt'" | tr -d '\r')
+[ "$got" = "hello from the smoke test" ] || fail "saved text is wrong: '$got'"
+echo "saved text OK"
+tap finish
+sleep 1
+
+echo "== 3. Share the same text again: the copy gets a new name"
+share_text
+wait_for save || fail "save sheet did not show the second time"
+tap save
+wait_for done_name || fail "second save did not finish"
+copies=$(adb shell ls /sdcard/Download/ | tr -d '\r' | grep -c '^smoke note')
+echo "files named 'smoke note*': $copies"
+[ "$copies" -ge 2 ] || fail "the second copy overwrote the first"
+tap finish
+sleep 1
+
+echo "== 4. Open an image from the gallery's storage with the app"
+python3 - "$OUT/sample.png" <<'PY'
+import struct, sys, zlib
+w = h = 320
+rows = b"".join(b"\x00" + bytes(v for x in range(w) for v in ((x * 255) // w, (y * 255) // h, 170)) for y in range(h))
+def chunk(t, d):
+    return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PY
+adb push "$OUT/sample.png" /sdcard/Pictures/sample-image.png > /dev/null
+id=""
+for _ in $(seq 1 15); do
+  id=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name \
+    | tr -d '\r' | grep 'sample-image.png' | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+  [ -n "$id" ] && break
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/sample-image.png > /dev/null 2>&1
+  sleep 1
+done
+[ -n "$id" ] || fail "the test image never showed up in MediaStore"
+start=$(adb shell am start -W -a android.intent.action.VIEW -t image/png -d "content://media/external/images/media/$id" \
+  --grant-read-uri-permission -n "$PKG/.SaveActivity" 2>&1)
+echo "$start" | grep -qi 'error\|exception' && fail "could not open the image with the app: $start"
+wait_for save || fail "save sheet did not show for the image"
+shot 04-open-image
+tap save
+wait_for done_name || fail "saving the image did not finish"
+shot 05-image-saved
+size=$(adb shell stat -c %s /sdcard/Download/sample-image.png | tr -d '\r')
+want=$(stat -c %s "$OUT/sample.png")
+[ "$size" = "$want" ] || fail "saved image has $size bytes, expected $want"
+echo "saved image OK ($size bytes)"
+tap finish
+
+echo "== 5. No crashes"
+adb logcat -d > "$OUT/logcat.txt"
+if grep -A4 'FATAL EXCEPTION' "$OUT/logcat.txt" | grep -q "$PKG"; then
+  grep -A20 'FATAL EXCEPTION' "$OUT/logcat.txt"
+  fail "the app crashed"
+fi
+adb shell ls -l /sdcard/Download/
+echo "All smoke checks passed"

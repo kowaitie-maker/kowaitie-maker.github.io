@@ -1,0 +1,152 @@
+# Builds the "حفظ الملفات" Android app, tests it on an emulator, and publishes the APK as a GitHub release.
+# Runs whenever the app's code or this file changes, and can be run by hand from the Actions tab.
+#
+# Optional repository secrets keep the signing key the same between builds, so a new version installs
+# over the old one: FILE_SAVER_KEYSTORE_B64 (a .jks keystore in base64) and FILE_SAVER_KEYSTORE_PASSWORD
+# (its password; the key alias must be "filesaver" with the same password). Without them each build gets
+# a fresh key, and an older copy has to be uninstalled before installing a newer one.
+name: تطبيق حفظ الملفات (أندرويد)
+
+on:
+  push:
+    paths:
+      - 'android-file-saver/**'
+      - '.github/workflows/android-file-saver.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-file-saver-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
+    defaults:
+      run:
+        working-directory: android-file-saver
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.FILE_SAVER_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FILE_SAVER_KEYSTORE_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$keystore"
+            password="$KEYSTORE_PASSWORD"
+          else
+            echo "::warning::No FILE_SAVER_KEYSTORE_B64 secret: signing with a one-off key."
+            password="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$keystore" -storepass "$password" -keypass "$password" \
+              -alias filesaver -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=File Saver" -noprompt
+          fi
+          echo "::add-mask::$password"
+          {
+            echo "SIGNING_KEYSTORE=$keystore"
+            echo "SIGNING_STORE_PASSWORD=$password"
+            echo "SIGNING_KEY_PASSWORD=$password"
+            echo "SIGNING_KEY_ALIAS=filesaver"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Check and collect the APK
+        id: apk
+        run: |
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk ../dist/FileSaver.apk
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs ../dist/FileSaver.apk
+          "$tools/aapt2" dump badging ../dist/FileSaver.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label)"
+          ls -l ../dist
+          echo "version=$(sed -nE 's/^ *versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FileSaver-apk
+          path: dist/FileSaver.apk
+          if-no-files-found: error
+
+  test:
+    name: Test on emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: FileSaver-apk
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash android-file-saver/e2e/smoke.sh apk/FileSaver.apk e2e-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: e2e-out
+          if-no-files-found: ignore
+
+  release:
+    name: Publish APK
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FileSaver-apk
+          path: apk
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="file-saver-v$VERSION"
+          notes=$(cat <<'EOF'
+          تطبيق أندرويد يحفظ أي ملف تشاركه أو تفتحه به في ملفات جهازك.
+
+          **التثبيت:** افتح هذه الصفحة من جوالك، واضغط `FileSaver.apk` بالأسفل، ثم افتح الملف بعد تنزيله واسمح بالتثبيت من هذا المصدر إذا طلب الجوال ذلك.
+
+          **الاستخدام:** في أي برنامج اضغط «مشاركة» أو «فتح بواسطة»، واختر «حفظ في جهازي»، ثم «حفظ».
+          EOF
+          )
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" apk/FileSaver.apk --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" apk/FileSaver.apk -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "حفظ الملفات $VERSION" --notes "$notes" --latest
+          fi
+          echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/FileSaver.apk" >> "$GITHUB_STEP_SUMMARY"
