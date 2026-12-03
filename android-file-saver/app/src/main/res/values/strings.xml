@@ -15,6 +15,8 @@
     <string name="choose_folder">اختيار مجلد</string>
     <string name="use_downloads">الرجوع إلى التنزيلات</string>
     <string name="pick_files">اختيار ملفات من الجهاز أو السحابة وحفظها</string>
+    <string name="open_with_title">الظهور في «فتح بواسطة»</string>
+    <string name="open_with_hint">عند إيقافه يبقى البرنامج في قائمة «مشاركة» فقط، ولا يظهر عند فتح الملفات. وإذا صار الجوال يفتح ملفات (مثل mp3) بهذا البرنامج تلقائياً بدل مشغّل الجهاز، فمجرد فتح هذه الشاشة يلغي ذلك.</string>
     <string name="version">الإصدار %1$s</string>
 
     <!-- Save sheet -->
@@ -40,6 +42,7 @@
     <string name="show_folder">عرض المجلد</string>
     <string name="done">تم</string>
     <string name="open_with">فتح بواسطة</string>
+    <string name="open_other">فتح ببرنامج آخر بدون حفظ</string>
 
     <!-- Destinations -->
     <string name="dest_downloads">التنزيلات</string>

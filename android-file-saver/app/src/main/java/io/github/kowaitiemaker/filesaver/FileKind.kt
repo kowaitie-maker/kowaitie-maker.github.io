@@ -57,5 +57,6 @@ object Texts {
         else -> context.getString(R.string.files_other, n)
     }
 
-    fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
+    /** "2.3 MB", kept in reading order inside Arabic text (otherwise it shows as "MB 2.3"). */
+    fun size(context: Context, bytes: Long): String = "⁦${Formatter.formatShortFileSize(context, bytes)}⁩"
 }

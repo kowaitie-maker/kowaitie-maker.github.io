@@ -2,8 +2,6 @@ package io.github.kowaitiemaker.filesaver
 
 import android.Manifest
 import android.app.DownloadManager
-import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -83,6 +81,7 @@ class SaveActivity : AppCompatActivity() {
     private lateinit var doneDetail: TextView
     private lateinit var doneError: TextView
     private lateinit var openButton: MaterialButton
+    private lateinit var openOtherButton: MaterialButton
 
     private val main = Handler(Looper.getMainLooper())
     private val thumbnails: ExecutorService = Executors.newSingleThreadExecutor()
@@ -130,6 +129,7 @@ class SaveActivity : AppCompatActivity() {
         cancelButton.setOnClickListener { close() }
         findViewById<View>(R.id.finish).setOnClickListener { close() }
         openButton.setOnClickListener { if (saved.size == 1) openSaved(saved[0]) else openFolder() }
+        openOtherButton.setOnClickListener { openIncomingElsewhere() }
         destinationCard.setOnClickListener {
             if (!saving) pickFolder.launch((destination as? Destination.Folder)?.let(Destinations::folderDocument))
         }
@@ -157,6 +157,9 @@ class SaveActivity : AppCompatActivity() {
         val incoming = intent
         val appContext = applicationContext
         thread(name = "read-incoming") {
+            // Opened from "Open with": if the phone was told to "always" use this app for this type,
+            // undo that so the next tap goes to the phone's own player or viewer again.
+            if (openedToView()) OpenWith.clearDefaults(appContext)
             val list = runCatching { IncomingReader.read(appContext, incoming) }
                 .onFailure { Log.w(TAG, "Could not read the incoming intent", it) }
                 .getOrDefault(emptyList())
@@ -200,7 +203,10 @@ class SaveActivity : AppCompatActivity() {
         doneDetail = findViewById(R.id.done_detail)
         doneError = findViewById(R.id.done_error)
         openButton = findViewById(R.id.open)
+        openOtherButton = findViewById(R.id.open_other)
     }
+
+    private fun openedToView() = intent.action == Intent.ACTION_VIEW
 
     private fun applyInsets() {
         val root = findViewById<View>(R.id.root)
@@ -282,7 +288,16 @@ class SaveActivity : AppCompatActivity() {
             if (nameInput.text.isNullOrEmpty()) nameInput.setText(FileNames.baseName(original))
             nameLayout.isVisible = true
         }
+        // Opened with "Open with" (maybe by mistake): offer to open the file in another app instead.
+        openOtherButton.isVisible = openedToView() && list.size == 1 && list[0].uri != null
         saveButton.isEnabled = true
+    }
+
+    private fun openIncomingElsewhere() {
+        val item = items?.singleOrNull() ?: return
+        val uri = item.uri ?: return
+        val mime = item.mimeType ?: intent.type?.takeIf { !it.contains('*') } ?: FileNames.mimeOf(item.originalName)
+        if (OpenWith.openElsewhere(this, uri, mime)) finish() else toast(R.string.err_no_app)
     }
 
     private fun fileRow(item: IncomingItem): View {
@@ -470,18 +485,7 @@ class SaveActivity : AppCompatActivity() {
     // ---- After saving ----
 
     private fun openSaved(file: SavedFile) {
-        val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(file.uri, file.mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        // Always ask, and leave this app out of the list, since it also answers "Open with".
-        val chooser = Intent.createChooser(view, getString(R.string.open_with))
-            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, SaveActivity::class.java)))
-        try {
-            startActivity(chooser)
-            finish()
-        } catch (e: ActivityNotFoundException) {
-            toast(R.string.err_no_app)
-        }
+        if (OpenWith.openElsewhere(this, file.uri, file.mime)) finish() else toast(R.string.err_no_app)
     }
 
     private fun folderIntent(): Intent? = when (val target = destination) {

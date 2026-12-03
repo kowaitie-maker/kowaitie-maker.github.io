@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.widget.CompoundButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -66,6 +67,13 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.pick_files).setOnClickListener { pickFiles.launch(arrayOf("*/*")) }
         findViewById<TextView>(R.id.version).text = getString(R.string.version, BuildConfig.VERSION_NAME)
+
+        val openWithSwitch = findViewById<CompoundButton>(R.id.open_with_switch)
+        openWithSwitch.isChecked = OpenWith.isEnabled(this)
+        openWithSwitch.setOnCheckedChangeListener { _, checked -> OpenWith.setEnabled(this, checked) }
+
+        // If the phone was told to "always" open some file type with this app, opening the app undoes it.
+        OpenWith.clearDefaults(this)
     }
 
     override fun onResume() {

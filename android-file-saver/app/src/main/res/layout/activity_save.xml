@@ -271,6 +271,17 @@
                             android:text="@string/save"
                             app:icon="@drawable/ic_download" />
                     </LinearLayout>
+
+                    <!-- Shown when opened with "Open with": play or view the file instead of saving it. -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/open_other"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/open_other"
+                        android:visibility="gone"
+                        app:icon="@drawable/ic_open" />
                 </LinearLayout>
 
                 <!-- Shown after saving -->

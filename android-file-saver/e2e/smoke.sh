@@ -120,10 +120,15 @@ for _ in $(seq 1 15); do
   sleep 1
 done
 [ -n "$id" ] || fail "the test image never showed up in MediaStore"
-start=$(adb shell am start -W -a android.intent.action.VIEW -t image/png -d "content://media/external/images/media/$id" \
-  --grant-read-uri-permission -n "$PKG/.SaveActivity" 2>&1)
-echo "$start" | grep -qi 'error\|exception' && fail "could not open the image with the app: $start"
+open_image() {
+  local start
+  start=$(adb shell am start -W -a android.intent.action.VIEW -t image/png -d "content://media/external/images/media/$id" \
+    --grant-read-uri-permission -n "$PKG/.OpenWith" 2>&1)
+  echo "$start" | grep -qi 'error\|exception' && fail "could not open the image with the app: $start"
+}
+open_image
 wait_for save || fail "save sheet did not show for the image"
+wait_for open_other 5 || fail "no 'open in another app' button when opened with Open with"
 shot 04-open-image
 tap save
 wait_for done_name || fail "saving the image did not finish"
@@ -133,20 +138,57 @@ want=$(stat -c %s "$OUT/sample.png")
 [ "$size" = "$want" ] || fail "saved image has $size bytes, expected $want"
 echo "saved image OK ($size bytes)"
 tap finish
+sleep 1
 
-echo "== 5. Dark mode"
+echo "== 5. 'Open in another app' hands the file on, without offering this app"
+open_image
+wait_for open_other || fail "no 'open in another app' button"
+tap open_other
+sleep 2
+top=$(adb shell dumpsys activity activities | tr -d '\r' | grep -m1 'topResumedActivity')
+echo "on top: $top"
+echo "$top" | grep -q "$PKG" && fail "the app stayed on screen instead of handing the file on"
+shot 06-open-elsewhere
+grep -q 'حفظ في جهازي' "$OUT/ui.xml" && fail "the list of apps offered this app itself"
+adb shell input keyevent KEYCODE_BACK
+adb shell input keyevent KEYCODE_HOME
+
+echo "== 6. The 'Open with' switch"
+in_open_with() {
+  adb shell cmd package query-activities --brief -a android.intent.action.VIEW -t audio/mpeg \
+    -d content://media/external/audio/media/1 | tr -d '\r' | grep -q "$PKG"
+}
+in_open_with || fail "the app is not offered to open an mp3"
+adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+wait_for change_folder || fail "home screen did not show"
+adb shell input swipe 540 1800 540 500 300
+sleep 1
+wait_for open_with_switch 5 || fail "no 'Open with' switch on the home screen"
+grep -o "resource-id=\"$PKG:id/open_with_switch\"[^>]*" "$OUT/ui.xml" | grep -q 'checked="true"' || fail "the switch should start on"
+tap open_with_switch
+sleep 2
+in_open_with && fail "the app is still offered to open an mp3 after turning the switch off"
+echo "switched off: not offered for mp3"
+shot 07-home-open-with-off
+tap open_with_switch
+sleep 2
+in_open_with || fail "the app did not come back after turning the switch on"
+echo "switched on again: offered for mp3"
+adb shell input keyevent KEYCODE_HOME
+
+echo "== 7. Dark mode"
 adb shell cmd uimode night yes > /dev/null
 adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
 wait_for change_folder || fail "home screen did not show in dark mode"
-shot 06-home-dark
+shot 08-home-dark
 adb shell input keyevent KEYCODE_HOME
 share_text
 wait_for save || fail "save sheet did not show in dark mode"
-shot 07-share-dark
+shot 09-share-dark
 tap cancel
 adb shell cmd uimode night no > /dev/null
 
-echo "== 6. No crashes"
+echo "== 8. No crashes"
 adb logcat -d > "$OUT/logcat.txt"
 if grep -A4 'FATAL EXCEPTION' "$OUT/logcat.txt" | grep -q "$PKG"; then
   grep -A20 'FATAL EXCEPTION' "$OUT/logcat.txt"

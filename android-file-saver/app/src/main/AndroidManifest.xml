@@ -38,7 +38,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Shows up in "Share" and "Open with" for every kind of file. -->
+        <!-- Shows up in "Share" for every kind of file. -->
         <activity
             android:name=".SaveActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
@@ -58,6 +58,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+        </activity>
+
+        <!-- The same sheet in "Open with". A separate entry so the user can turn it off (see OpenWith.kt). -->
+        <activity-alias
+            android:name=".OpenWith"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/share_label"
+            android:targetActivity=".SaveActivity">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -72,7 +81,7 @@
                 <data android:scheme="content" />
                 <data android:scheme="file" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <!-- Lets other apps open a file saved on Android 8 and 9. -->
         <provider
